@@ -28,3 +28,24 @@ export const getChannel = (): amqp.Channel => {
 
   return channel;
 };
+
+export const publishToQueue = async (
+  queueName: string,
+  message: unknown
+): Promise<void> => {
+  if (!channel) {
+    throw new Error("RabbitMQ channel is not initialized");
+  }
+
+  await channel.assertQueue(queueName, { durable: true });
+
+  const messageBuffer = Buffer.from(JSON.stringify(message));
+
+  const published = channel.sendToQueue(queueName, messageBuffer, {
+    persistent: true,
+  });
+
+  if (!published) {
+    console.warn(`RabbitMQ write buffer is full for queue: ${queueName}`);
+  }
+};
