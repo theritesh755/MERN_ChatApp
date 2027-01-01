@@ -160,8 +160,72 @@ export const verifyUser = TryCatch(async (req, res) => {
 });
 
 
-export const myProfile = TryCatch(async(req: AuthenticatedRequest, res)=>{
-    const user = req.user;
+export const myProfile = TryCatch(async (req: AuthenticatedRequest, res) => {
+    res.status(200).json({
+        success: true,
+        user: req.user,
+    });
+});
 
-    res.json(user);
-})
+export const updateName = TryCatch(async (req: AuthenticatedRequest, res) => {
+    const name = typeof req.body.name === "string"
+        ? req.body.name.trim()
+        : "";
+
+    if (!name) {
+        res.status(400).json({
+            success: false,
+            message: "Name is required",
+        });
+        return;
+    }
+
+    const user = await User.findById(req.user?._id);
+
+    if (!user) {
+        res.status(404).json({
+            success: false,
+            message: "User not found. Please login again.",
+        });
+        return;
+    }
+
+    user.name = name;
+    await user.save();
+
+    const token = generateToken(user._id.toString());
+
+    res.status(200).json({
+        success: true,
+        message: "Name updated successfully",
+        user,
+        token,
+    });
+});
+
+
+export const getAllUser = TryCatch(async (req: AuthenticatedRequest, res) => {
+    const users = await User.find().select("-password");
+
+    res.status(200).json({
+        success: true,
+        users,
+    });
+});
+
+export const getAUser = TryCatch(async (req, res) => {
+    const user = await User.findById(req.params.id).select("-password");
+
+    if (!user) {
+        res.status(404).json({
+            success: false,
+            message: "User not found",
+        });
+        return;
+    }
+
+    res.status(200).json({
+        success: true,
+        user,
+    });
+});
