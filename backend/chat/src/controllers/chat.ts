@@ -197,3 +197,103 @@ export const sendMessage = TryCatch(async (req: AuthenticatedRequest, res) => {
         message: savedMessage,
     });
 });
+
+export const getMessagesByChat = TryCatch(async (req: AuthenticatedRequest, res) => {
+    const userId = req.user?._id;
+    const { chatId } = req.params;
+
+    if (!userId) {
+        res.status(401).json({
+            message: "Unauthorized",
+        });
+        return;
+    }
+
+    if (!chatId) {
+        res.status(400).json({
+            message: "ChatId Required",
+        });
+        return;
+    }
+
+    const chat = await Chat.findById(chatId);
+
+    if (!chat) {
+        res.status(404).json({
+            message: "Chat Not Found",
+        });
+        return;
+    }
+
+    const isUserInChat = chat.users.some(
+        (id) => id.toString() === userId.toString()
+    );
+
+    if (!isUserInChat) {
+        res.status(403).json({
+            message: "You are not a participant of this chat",
+        });
+        return;
+    }
+
+    // Find unread messages sent by the other user
+    const messagesToMarkSeen = await Message.find({
+        chatId,
+        sender: { $ne: userId },
+        seen: false,
+    });
+
+    // Mark messages as seen
+    await Message.updateMany(
+        {
+            chatId,
+            sender: { $ne: userId },
+            seen: false,
+        },
+        {
+            seen: true,
+            seenAt: new Date(),
+        }
+    );
+
+    // Get all messages
+    const messages = await Message.find({ chatId }).sort({
+        createdAt: 1,
+    });
+
+    const otherUserId = chat.users.find(
+        (id) => id.toString() !== userId.toString()
+    );
+
+    if (!otherUserId) {
+        res.status(400).json({
+            message: "No other user found",
+        });
+        return;
+    }
+
+    try {
+        const { data } = await axios.get(
+            `${process.env.USER_SERVICE}/api/v1/user/${otherUserId}`
+        );
+
+        // Socket.IO work goes here
+
+        res.json({
+            success: true,
+            messages,
+            user: data,
+        });
+    } catch (error) {
+        console.log(error);
+
+        res.json({
+            success: true,
+            messages,
+            user: {
+                _id: otherUserId,
+                name: "Unknown User",
+            },
+        });
+    }
+});
