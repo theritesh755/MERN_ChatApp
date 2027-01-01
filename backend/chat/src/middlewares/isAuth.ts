@@ -1,21 +1,23 @@
-
 import { NextFunction, Request, Response } from "express";
-import { IUser, User } from "../model/User.js";
 import jwt from "jsonwebtoken";
 
-export interface AuthenticatedRequest extends Request {
-    user?: IUser | null;
+interface IUser {
+    _id: string;
 }
 
-export const isAuth = async (
+export interface AuthenticatedRequest extends Request {
+    user?: IUser;
+}
+
+export const isAuth = (
     req: AuthenticatedRequest,
     res: Response,
     next: NextFunction
-): Promise<void> => {
+): void => {
     try {
         const authHeader = req.headers.authorization;
 
-        if (!authHeader || !authHeader.startsWith("Bearer ")) {
+        if (!authHeader?.startsWith("Bearer ")) {
             res.status(401).json({
                 success: false,
                 message: "Please login - No auth token provided",
@@ -43,7 +45,6 @@ export const isAuth = async (
 
         if (
             typeof decodedValue === "string" ||
-            !("userId" in decodedValue) ||
             typeof decodedValue.userId !== "string"
         ) {
             res.status(401).json({
@@ -53,17 +54,10 @@ export const isAuth = async (
             return;
         }
 
-        const user = await User.findById(decodedValue.userId);
+        req.user = {
+            _id: decodedValue.userId,
+        };
 
-        if (!user) {
-            res.status(401).json({
-                success: false,
-                message: "User not found",
-            });
-            return;
-        }
-
-        req.user = user;
         next();
 
     } catch (error) {
