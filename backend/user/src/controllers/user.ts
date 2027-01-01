@@ -142,7 +142,7 @@ export const verifyUser = TryCatch(async (req, res) => {
             },
         },
         {
-            new: true,
+            returnDocument: "after",
             upsert: true,
             runValidators: true,
         }
