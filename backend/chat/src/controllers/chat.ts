@@ -1,5 +1,5 @@
 import axios from "axios";
-import { AuthenticatedRequest } from "../middlewares/isAuth.js";
+import { AuthenticatedRequest, isAuth } from "../middlewares/isAuth.js";
 import TryCatch from "../middlewares/TryCatch.js";
 import { Chat } from "../models/chat.js";
 import { Message } from "../models/Message.js";
@@ -108,3 +108,92 @@ export const getAllChats = TryCatch(
         });
     }
 );
+
+
+export const sendMessage = TryCatch(async (req: AuthenticatedRequest, res) => {
+    const senderId = req.user?._id;
+    const { chatId, text } = req.body;
+    const imageFile = req.file;
+
+    if (!senderId) {
+        res.status(401).json({ message: "Unauthorized" });
+        return;
+    }
+
+    if (!chatId) {
+        res.status(400).json({ message: "Chat ID is required" });
+        return;
+    }
+
+    if (!text?.trim() && !imageFile) {
+        res.status(400).json({
+            message: "Either text or image is required",
+        });
+        return;
+    }
+
+    const chat = await Chat.findById(chatId);
+
+    if (!chat) {
+        res.status(404).json({ message: "Chat not found" });
+        return;
+    }
+
+    const isUserInChat = chat.users.some(
+        (userId) => userId.toString() === senderId.toString()
+    );
+
+    if (!isUserInChat) {
+        res.status(403).json({
+            message: "You are not a participant of this chat",
+        });
+        return;
+    }
+
+    const otherUserId = chat.users.find(
+        (userId) => userId.toString() !== senderId.toString()
+    );
+
+    if (!otherUserId) {
+        res.status(400).json({ message: "No other user found" });
+        return;
+    }
+
+    const messageData: any = {
+        chatId,
+        sender: senderId,
+        seen: false,
+    };
+
+    if (imageFile) {
+        messageData.image = {
+            url: imageFile.path,
+            publicId: imageFile.filename,
+        };
+
+        messageData.messageType = "image";
+        messageData.text = text?.trim() || "";
+    } else {
+        messageData.text = text.trim();
+        messageData.messageType = "text";
+    }
+
+    const savedMessage = await Message.create(messageData);
+
+    const latestMessageText = imageFile ? "Image" : text.trim();
+
+    await Chat.findByIdAndUpdate(chatId, {
+        latestMessage: {
+            text: latestMessageText,
+            sender: senderId,
+        },
+        updatedAt: new Date(),
+    });
+
+    // TODO: Emit Socket.IO event here
+
+    res.status(201).json({
+        success: true,
+        message: savedMessage,
+    });
+});
