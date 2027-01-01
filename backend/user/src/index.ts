@@ -4,20 +4,13 @@ import connectDB from "./config/db.js";
 import { createClient } from "redis";
 import userRoutes from "./routes/user.js";
 import { connectRabbitMQ } from "./config/rabbitmq.js";
-
+import { redisClient } from "./config/redis.js";
 dotenv.config();
 
 const app = express();
 app.use(express.json());
 const port = Number(process.env.PORT) || 5000;
 
-export const redisClient = createClient({
-  url: process.env.REDIS_URL as string,
-});
-
-redisClient.on("error", (error) => {
-  console.error("Redis connection error:", error);
-});
 
 app.use(express.json());
 
