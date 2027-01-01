@@ -8,6 +8,7 @@ import { connectRabbitMQ } from "./config/rabbitmq.js";
 dotenv.config();
 
 const app = express();
+app.use(express.json());
 const port = Number(process.env.PORT) || 5000;
 
 export const redisClient = createClient({
