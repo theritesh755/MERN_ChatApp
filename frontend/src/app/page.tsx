@@ -1,7 +1,7 @@
-import React from "react";
+import { redirect } from "next/navigation";
 
-const page = ()=>{
-  return <div>Page</div>
-}
+const Page = () => {
+    redirect("/chat");
+};
 
-export default page;
+export default Page;
