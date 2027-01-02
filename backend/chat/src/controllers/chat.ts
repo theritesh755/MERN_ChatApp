@@ -3,10 +3,20 @@ import { AuthenticatedRequest, isAuth } from "../middlewares/isAuth.js";
 import TryCatch from "../middlewares/TryCatch.js";
 import { Chat } from "../models/chat.js";
 import { Message } from "../models/Message.js";
+import mongoose from "mongoose";
+
 
 export const createNewChat = TryCatch(async (req: AuthenticatedRequest, res) => {
     const userId = req.user?._id;
     const { otherUserId } = req.body;
+
+    if (!userId) {
+        res.status(401).json({
+            success: false,
+            message: "Please login",
+        });
+        return;
+    }
 
     if (!otherUserId) {
         res.status(400).json({
@@ -16,7 +26,15 @@ export const createNewChat = TryCatch(async (req: AuthenticatedRequest, res) => 
         return;
     }
 
-    if (userId === otherUserId) {
+    if (!mongoose.Types.ObjectId.isValid(otherUserId)) {
+        res.status(400).json({
+            success: false,
+            message: "Invalid user ID",
+        });
+        return;
+    }
+
+    if (userId.toString() === otherUserId.toString()) {
         res.status(400).json({
             success: false,
             message: "You cannot create a chat with yourself",
@@ -47,6 +65,7 @@ export const createNewChat = TryCatch(async (req: AuthenticatedRequest, res) => 
         chatId: newChat._id,
     });
 });
+
 
 export const getAllChats = TryCatch(
     async (req: AuthenticatedRequest, res) => {
